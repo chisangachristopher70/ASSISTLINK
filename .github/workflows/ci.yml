@@ -11,8 +11,6 @@ concurrency:
 
 permissions:
   contents: read
-  # Needed so a failing Android job can post its Gradle error as a PR comment.
-  pull-requests: write
 
 jobs:
   web:
@@ -57,21 +55,17 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # Capture the Gradle output somewhere readable from the API. The Actions
-      # log archive itself lives on a blob host that some networks cannot reach,
-      # so the failure text is mirrored into the job summary.
+      # Gradle's console output is long and the raw Actions archive is awkward to
+      # read, so failing runs mirror the extracted errors into the job summary.
       - name: Unit tests
         id: unit
         working-directory: android
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
           ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle.log
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
             {
-              echo "<!-- assistlink-gradle-failure -->"
               echo "### Gradle unit test failure"
               echo ""
               echo '```'
@@ -83,11 +77,7 @@ jobs:
               tail -150 /tmp/gradle.log
               echo '```'
               echo "</details>"
-            } > /tmp/summary.md
-            cat /tmp/summary.md >> "$GITHUB_STEP_SUMMARY"
-            if [ "${{ github.event_name }}" = "pull_request" ]; then
-              gh pr comment "${{ github.event.pull_request.number }}" --body-file /tmp/summary.md || true
-            fi
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit $status
 
