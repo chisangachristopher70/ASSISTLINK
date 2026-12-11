@@ -6,6 +6,7 @@ import android.hardware.display.VirtualDisplay
 import android.media.projection.MediaProjection
 import android.os.Handler
 import android.util.DisplayMetrics
+import android.view.Surface
 import android.view.WindowManager
 import org.webrtc.CapturerObserver
 import org.webrtc.SurfaceTextureHelper
@@ -28,7 +29,7 @@ class ScreenVideoCapturer(
 ) : VideoCapturer {
 
     private var surfaceHelper: SurfaceTextureHelper? = null
-    private var projectionSurface: android.view.Surface? = null
+    private var projectionSurface: Surface? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var observer: CapturerObserver? = null
     private var started = false
@@ -59,10 +60,13 @@ class ScreenVideoCapturer(
         height = metrics.heightPixels
         val density = metrics.densityDpi
 
-        // SurfaceTextureHelper owns the SurfaceTexture and the OES texture that
-        // backs it. MediaProjection renders into a *Surface*, so ask the helper
-        // for the matching one instead of reaching for the raw texture.
-        val surface = surfaceTextureHelper.createSurface()
+        // MediaProjection renders into a *Surface*, but WebRTC consumes the
+        // OES texture owned by SurfaceTextureHelper. Wrap the helper's own
+        // SurfaceTexture in a Surface and hand that to the virtual display, so
+        // the display writes straight into the texture the helper drains.
+        surfaceTextureHelper.setTextureSize(width, height)
+        surfaceTextureHelper.startListening { frame -> observer?.onFrameCaptured(frame) }
+        val surface = Surface(surfaceTextureHelper.surfaceTexture)
         projectionSurface = surface
 
         virtualDisplay = mediaProjection.createVirtualDisplay(
