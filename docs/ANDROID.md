@@ -4,20 +4,56 @@ Location: `android/`. Kotlin + Jetpack Compose, minSdk 26 (Android 8.0), targetS
 
 ## Build
 
+Requires Android SDK 35 and JDK 17.
+
 ```bash
 cd android
-# Requires Android SDK 35 and JDK 17
-./gradlew :app:assembleDebug
+./gradlew :app:assembleDebug -PassistlinkBaseUrl=https://your-app.vercel.app
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-For a device on your LAN pointed at a local dev server, the debug build already uses
-`ASSISTLINK_BASE_URL = http://10.0.2.2:3000` (emulator) — change it in
-`app/build.gradle.kts` for a physical device.
+### Choosing the server URL
 
-> No Android SDK or JDK is installed in the environment where this repository was assembled, so
-> the Gradle build has not been executed here. The source is complete and self-consistent; run the
-> build on a machine with the SDK before shipping an APK. Say so in any demo.
+`ASSISTLINK_BASE_URL` is a build input, not a source edit:
+
+| Build | Command | Resulting base URL |
+|---|---|---|
+| Emulator vs local dev | `./gradlew :app:assembleDebug` | `http://10.0.2.2:3000` |
+| Physical phone vs local dev | `-PassistlinkBaseUrl=http://192.168.1.20:3000` | your LAN address |
+| Staging / production | `-PassistlinkBaseUrl=https://your-app.vercel.app` | your deployment |
+
+If no value is supplied for a **release** build, the default is the deliberately invalid
+`https://assistlink.invalid` — an unconfigured build fails at runtime rather than silently
+contacting a server you do not control.
+
+`SIGNALLING_URL` is derived from the base URL (`https`→`wss`, `http`→`ws`) and can be
+overridden separately with `-PassistlinkSignallingUrl`.
+
+### Cleartext HTTP (debug only)
+
+Android 9+ blocks cleartext traffic, so `http://` to a dev machine would fail even with the
+right URL. `app/src/debug/res/xml/network_security_config_debug.xml` permits cleartext to
+`10.0.2.2`, `localhost` and `127.0.0.1` **for debug builds only**. A physical phone on your LAN
+still needs its address added to that file, or use TLS. Release builds inherit the platform
+default and refuse cleartext entirely.
+
+### Getting an APK without a local SDK
+
+`.github/workflows/android-apk.yml` builds the APK on GitHub-hosted runners:
+
+```bash
+gh workflow run android-apk.yml -f build_type=debug -f base_url=https://your-app.vercel.app
+gh run download --name assistlink-companion-apk
+```
+
+Pushing a tag matching `android-v*` attaches the APK to a GitHub release. Each build also
+publishes `SHA256SUMS.txt` and `BUILD-INFO.txt` recording the commit, build type and target
+server.
+
+> **Signing.** CI produces a *debug-signed* APK using an ephemeral debug keystore. It installs
+> for testing on a device with "install unknown apps" allowed, but it is **not** suitable for
+> distribution and the signature differs on every CI run. Re-sign with your own keystore
+> (`apksigner`) before distributing.
 
 ## Permission flow
 

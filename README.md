@@ -26,7 +26,7 @@ feature is labelled as implemented, partially implemented, or requiring the nati
 ├── supabase/migrations/     PostgreSQL schema, RLS, RPCs, storage + realtime policies
 ├── android/                 Kotlin companion app (MediaProjection, AccessibilityService)
 ├── tests/                   Node test-runner suite for the security rules
-├── .github/workflows/       CI: web typecheck/lint/test/build + Android unit tests
+├── .github/workflows/       CI: web checks + Android build/test; APK builder workflow
 └── docs/                    Architecture, deployment, Android guide, security model
 ```
 

@@ -41,29 +41,43 @@ jobs:
 
       - name: Resolve build parameters
         id: params
+        env:
+          INPUT_BASE_URL: ${{ inputs.base_url }}
+          INPUT_BUILD_TYPE: ${{ inputs.build_type }}
+          # Optional repository variable so tag builds can bake in a real host.
+          VAR_BASE_URL: ${{ vars.ASSISTLINK_BASE_URL }}
         run: |
-          BASE_URL="${{ github.event.inputs.base_url }}"
-          BUILD_TYPE="${{ github.event.inputs.build_type }}"
-          if [ -z "$BUILD_TYPE" ]; then BUILD_TYPE="debug"; fi
-          if [ -z "$BASE_URL" ]; then BASE_URL="http://10.0.2.2:3000"; fi
-          echo "base_url=$BASE_URL" >> "$GITHUB_OUTPUT"
-          echo "build_type=$BUILD_TYPE" >> "$GITHUB_OUTPUT"
-          echo "Building $BUILD_TYPE for $BASE_URL"
+          set -euo pipefail
+          build_type="${INPUT_BUILD_TYPE:-debug}"
+          base_url="${INPUT_BASE_URL:-${VAR_BASE_URL:-http://10.0.2.2:3000}}"
+          echo "base_url=$base_url" >> "$GITHUB_OUTPUT"
+          echo "build_type=$build_type" >> "$GITHUB_OUTPUT"
+          echo "Building $build_type for $base_url"
 
       - name: Assemble
         working-directory: android
+        env:
+          BUILD_TYPE: ${{ steps.params.outputs.build_type }}
+          BASE_URL: ${{ steps.params.outputs.base_url }}
         run: |
-          ./gradlew ":app:assemble$(echo '${{ steps.params.outputs.build_type }}' | sed 's/^./\U&/')" \
-            --no-daemon --stacktrace --console=plain \
-            -PassistlinkBaseUrl="${{ steps.params.outputs.base_url }}"
+          set -euo pipefail
+          # Capitalise the variant name: debug -> Debug, release -> Release.
+          task="assemble${BUILD_TYPE^}"
+          echo "Running :app:$task"
+          ./gradlew ":app:$task" --no-daemon --stacktrace --console=plain \
+            "-PassistlinkBaseUrl=$BASE_URL"
 
       - name: Collect artifacts
         id: collect
+        env:
+          TYPE: ${{ steps.params.outputs.build_type }}
+          BASE_URL: ${{ steps.params.outputs.base_url }}
         run: |
           set -euo pipefail
-          TYPE="${{ steps.params.outputs.build_type }}"
           OUT="android/app/build/outputs/apk/$TYPE"
-          APK=$(find "$OUT" -name '*.apk' | head -1)
+          APK=$(find "$OUT" -name "app-$TYPE*.apk" | head -1)
+          if [ -z "$APK" ]; then APK=$(find "$OUT" -name '*.apk' | head -1); fi
+          if [ -z "$APK" ]; then echo "No APK produced in $OUT"; ls -R "$OUT" || true; exit 1; fi
           echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
           NAME=$(basename "$APK")
           mkdir -p dist
@@ -77,7 +91,7 @@ jobs:
           Built from : ${{ github.sha }}
           Ref        : ${{ github.ref_name }}
           Build type : $TYPE
-          Server URL : ${{ steps.params.outputs.base_url }}
+          Server URL : $BASE_URL
           Built at   : $(date -u +%Y-%m-%dT%H:%M:%SZ)
 
           Signature  : debug builds use the CI ephemeral debug keystore.
@@ -93,9 +107,20 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+      # Publishing to a release gives a stable, directly downloadable asset URL
+      # (Actions artifacts are zip-only and expire). Runs from a tag use that
+      # tag; manual runs attach to a rolling release.
       - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/android-v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/android-v') && github.ref_name || 'android-latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/android-v') && github.ref_name || 'AssistLink companion — latest debug build' }}
+          body: |
+            Debug-signed APK built from `${{ github.sha }}`.
+
+            Target server: `${{ steps.params.outputs.base_url }}`
+
+            **Debug signed — not for distribution.** See `docs/ANDROID.md`.
           files: dist/*
-          generate_release_notes: true
+          fail_on_unmatched_files: true
+          make_latest: false
