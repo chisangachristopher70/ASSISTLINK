@@ -52,13 +52,34 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Capture the Gradle output somewhere readable from the API. The Actions
+      # log archive itself lives on a blob host that some networks cannot reach,
+      # so the failure text is mirrored into the job summary.
       - name: Unit tests
+        id: unit
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+        run: |
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle.log
+          status=${PIPESTATUS[0]}
+          if [ $status -ne 0 ]; then
+            {
+              echo "### Gradle unit test failure"
+              echo '```'
+              grep -E "^e: |error:|FAILURE:|Execution failed|> Task .* FAILED|Caused by|Unresolved reference|None of the following|Could not (resolve|find|determine|create)" /tmp/gradle.log | head -60
+              echo '```'
+              echo "<details><summary>last 120 lines</summary>"
+              echo '```'
+              tail -120 /tmp/gradle.log
+              echo '```'
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $status
 
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace --console=plain
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
