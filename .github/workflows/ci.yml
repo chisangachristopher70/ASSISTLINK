@@ -5,38 +5,64 @@ on:
     branches: ["main", "arena/**"]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   web:
     name: Web · typecheck, lint, test, build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
       - run: npm ci
-      - run: npm run typecheck
+
+      # `tsc` depends on types that `next build` generates (.next/types/routes.d.ts
+      # provides the global LayoutProps/PageProps helpers, and next-env.d.ts
+      # carries the Next type references). Run the build first so typecheck has
+      # them, otherwise it fails on a clean checkout.
       - run: npm run test
+      - run: npm run lint
       - run: npm run build
         env:
-          # Build without Supabase: the demo backend is enough to compile every route.
+          # The demo backend is enough to compile every route.
           ASSISTLINK_SECRET: ci-only-secret-not-used-in-production
+      - run: npm run typecheck
 
   android:
     name: Android · unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
-      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Unit tests
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: assistlink-companion-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: warn

@@ -94,12 +94,12 @@ class AssistAccessibilityService : AccessibilityService() {
 
         when (event.action) {
             "tap" -> {
-                val (x, y) = clamp(event.x, event.y, width, height)
+                val (x, y) = GestureMath.clamp(event.x, event.y, width, height)
                 path.moveTo(x, y)
             }
             "swipe", "scroll" -> {
-                val (x1, y1) = clamp(event.x, event.y, width, height)
-                val (x2, y2) = clamp(
+                val (x1, y1) = GestureMath.clamp(event.x, event.y, width, height)
+                val (x2, y2) = GestureMath.clamp(
                     event.toX ?: event.x,
                     event.toY ?: event.y,
                     width,
@@ -114,7 +114,7 @@ class AssistAccessibilityService : AccessibilityService() {
             }
         }
 
-        val duration = event.duration.coerceIn(1L, MAX_GESTURE_MS)
+        val duration = GestureMath.clampDuration(event.duration)
         val stroke = GestureDescription.StrokeDescription(path, 0, duration)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
 
@@ -138,15 +138,7 @@ class AssistAccessibilityService : AccessibilityService() {
         return km?.isKeyguardLocked == true
     }
 
-    private fun clamp(x: Float, y: Float, width: Float, height: Float): Pair<Float, Float> {
-        val px = (x.coerceIn(0f, 1f) * width)
-        val py = (y.coerceIn(0f, 1f) * height)
-        return px to py
-    }
-
     companion object {
-        private const val MAX_GESTURE_MS = 2_000L
-
         private val _connected = MutableStateFlow(false)
         val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
