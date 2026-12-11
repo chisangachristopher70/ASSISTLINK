@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AssistLink" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#081120</item>
+        <item name="android:navigationBarColor">#050B16</item>
+        <item name="android:windowBackground">#050B16</item>
+    </style>
+</resources>
