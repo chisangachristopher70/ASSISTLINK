@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AssistLink</string>
+
+    <!-- Shown verbatim in Android Settings → Accessibility -->
+    <string name="accessibility_service_label">AssistLink input assistance</string>
+    <string name="accessibility_service_description">
+        Lets a support person you invited send taps, swipes and scrolls to this device while a
+        session is active and you have approved input assistance. AssistLink cannot read your
+        messages, passwords or typed text, cannot accept permission dialogs for you, and cannot
+        work while the screen is locked. You can turn this off at any time in Settings.
+    </string>
+
+    <string name="capture_channel_name">Screen sharing</string>
+    <string name="capture_channel_description">Shows while your screen is being shared in a support session</string>
+    <string name="capture_notification_title">AssistLink is sharing your screen</string>
+    <string name="capture_notification_text">Tap to open · Stop sharing ends capture immediately</string>
+    <string name="capture_notification_stop">Stop sharing</string>
+</resources>

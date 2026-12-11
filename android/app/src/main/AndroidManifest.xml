@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AssistLink companion app.
+
+  Permission philosophy: only what each capability needs, declared with a
+  human-readable justification, and always gated behind an on-device system
+  dialog or an explicit owner action. No silent grants, no accessibility
+  auto-enable, no device-owner overrides.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Networking for signalling + file transfer -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- MediaProjection requires a foreground service of type mediaProjection -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
+    <!-- Persistent sharing indicator -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- File transfer: reads only what the user picks through the system picker -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" android:maxSdkVersion="34" />
+
+    <!-- The owner must install/use this app; it is not a background service launcher -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <application
+        android:name=".AssistLinkApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AssistLink"
+        tools:targetApi="34">
+
+        <!--
+          Main activity: session entry, consent receipt, self-check dashboard.
+          Exported because the owner launches it; contains no privileged bridge.
+        -->
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          MediaProjection capture service.
+          - foregroundServiceType="mediaProjection" is mandatory on Android 10+
+          - stopWithTask=true so closing the app tears down capture
+        -->
+        <service
+            android:name=".capture.ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection"
+            android:stopWithTask="true" />
+
+        <!--
+          AccessibilityService that performs gesture dispatch.
+          IMPORTANT: android:exported must be false — only the system may bind.
+          The user enables this in Settings; the app cannot toggle it programmatically.
+        -->
+        <service
+            android:name=".input.AssistAccessibilityService"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:label="@string/accessibility_service_label">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Notification action receiver for "Stop sharing" -->
+        <receiver
+            android:name=".capture.StopSharingReceiver"
+            android:exported="false" />
+
+        <!-- FileProvider for approved downloads -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

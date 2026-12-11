@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Never back up tokens or consent state off-device. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="assistlink_secure.xml" />
+        <exclude domain="file" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="assistlink_secure.xml" />
+        <exclude domain="file" path="." />
+    </device-transfer>
+</data-extraction-rules>
