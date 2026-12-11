@@ -9,6 +9,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  # Needed so a failing Android job can post its Gradle error as a PR comment.
+  pull-requests: write
+
 jobs:
   web:
     name: Web · typecheck, lint, test, build
@@ -58,22 +63,31 @@ jobs:
       - name: Unit tests
         id: unit
         working-directory: android
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
           ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle.log
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
             {
+              echo "<!-- assistlink-gradle-failure -->"
               echo "### Gradle unit test failure"
+              echo ""
               echo '```'
-              grep -E "^e: |error:|FAILURE:|Execution failed|> Task .* FAILED|Caused by|Unresolved reference|None of the following|Could not (resolve|find|determine|create)" /tmp/gradle.log | head -60
+              grep -E "^e: |^w: .*error|error:|FAILURE:|Execution failed|> Task .* FAILED|Caused by|Unresolved reference|None of the following|Could not (resolve|find|determine|create|GET|HEAD)" /tmp/gradle.log | head -60
               echo '```'
-              echo "<details><summary>last 120 lines</summary>"
+              echo "<details><summary>last 150 lines</summary>"
+              echo ""
               echo '```'
-              tail -120 /tmp/gradle.log
+              tail -150 /tmp/gradle.log
               echo '```'
               echo "</details>"
-            } >> "$GITHUB_STEP_SUMMARY"
+            } > /tmp/summary.md
+            cat /tmp/summary.md >> "$GITHUB_STEP_SUMMARY"
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              gh pr comment "${{ github.event.pull_request.number }}" --body-file /tmp/summary.md || true
+            fi
           fi
           exit $status
 
