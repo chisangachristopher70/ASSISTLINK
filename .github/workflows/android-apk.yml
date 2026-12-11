@@ -107,9 +107,20 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+      # Publishing to a release gives a stable, directly downloadable asset URL
+      # (Actions artifacts are zip-only and expire). Runs from a tag use that
+      # tag; manual runs attach to a rolling release.
       - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/android-v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/android-v') && github.ref_name || 'android-latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/android-v') && github.ref_name || 'AssistLink companion — latest debug build' }}
+          body: |
+            Debug-signed APK built from `${{ github.sha }}`.
+
+            Target server: `${{ steps.params.outputs.base_url }}`
+
+            **Debug signed — not for distribution.** See `docs/ANDROID.md`.
           files: dist/*
-          generate_release_notes: true
+          fail_on_unmatched_files: true
+          make_latest: false

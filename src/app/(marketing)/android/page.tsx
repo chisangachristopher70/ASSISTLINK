@@ -138,12 +138,18 @@ export default function AndroidPage() {
             <Terminal className="size-4" /> Continuous integration
           </h2>
           <p className="mt-2 text-[12px] leading-relaxed text-slate-400">
-            A Gradle build is included but not executed in this deployment environment (no Android
-            SDK or JDK is installed here). Run{" "}
-            <code className="text-brand-300">./gradlew :app:assembleDebug</code> on a machine with
-            the Android SDK 35 to produce an installable APK. The unit-testable parts — consent
-            ledger, coordinate clamping, session state machine — are pure Kotlin with no Android
-            framework dependencies.
+            GitHub Actions compiles the companion, runs its unit tests and assembles an
+            installable APK on every change. The{" "}
+            <code className="text-brand-300">Android APK</code> workflow builds one on demand for
+            your own server URL. The web deployment you are reading this on has no Android SDK, so
+            it cannot build the app itself.
+          </p>
+          <p className="mt-2 text-[12px] leading-relaxed text-slate-400">
+            The APK is <strong className="text-slate-200">debug-signed</strong> — fine for
+            installing on a test device, not for distribution. Re-sign with your own keystore
+            before shipping. Compilation and unit tests passing is not the same as having run the
+            app on a phone: MediaProjection capture and AccessibilityService dispatch still need
+            verification on real hardware.
           </p>
         </section>
       </div>
