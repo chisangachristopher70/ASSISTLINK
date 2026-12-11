@@ -1,7 +1,6 @@
 package app.assistlink.companion.capture
 
 import android.content.Context
-import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.projection.MediaProjection
@@ -29,6 +28,7 @@ class ScreenVideoCapturer(
 ) : VideoCapturer {
 
     private var surfaceHelper: SurfaceTextureHelper? = null
+    private var projectionSurface: android.view.Surface? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var observer: CapturerObserver? = null
     private var started = false
@@ -59,14 +59,19 @@ class ScreenVideoCapturer(
         height = metrics.heightPixels
         val density = metrics.densityDpi
 
-        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        // SurfaceTextureHelper owns the SurfaceTexture and the OES texture that
+        // backs it. MediaProjection renders into a *Surface*, so ask the helper
+        // for the matching one instead of reaching for the raw texture.
+        val surface = surfaceTextureHelper.createSurface()
+        projectionSurface = surface
+
         virtualDisplay = mediaProjection.createVirtualDisplay(
             "AssistLinkWebRTC",
             width,
             height,
             density,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC,
-            surfaceTextureHelper.surfaceTexture,
+            surface,
             null,
             Handler(context.mainLooper),
         )
@@ -86,8 +91,12 @@ class ScreenVideoCapturer(
         observer?.onCapturerStopped()
         virtualDisplay?.release()
         virtualDisplay = null
+        projectionSurface?.release()
+        projectionSurface = null
         surfaceHelper?.stopListening()
         surfaceHelper = null
+        // `stop()` also fires onStop; the callback is idempotent because
+        // started is already false by this point.
         runCatching { mediaProjection.unregisterCallback(projectionCallback) }
         runCatching { mediaProjection.stop() }
     }
