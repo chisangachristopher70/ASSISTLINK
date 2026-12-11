@@ -1,0 +1,101 @@
+name: Android APK
+
+# Builds the companion APK on a real Android toolchain and publishes it as a
+# release asset, because this repository's own environment has no JDK/SDK.
+#
+# Manual runs accept a server URL so the resulting APK points at a deployment
+# you control. Without one, the APK is built as an emulator-targeted debug build.
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "AssistLink server URL baked into the APK (e.g. https://your-app.vercel.app)"
+        required: false
+        default: ""
+      build_type:
+        description: "Build type"
+        type: choice
+        options: ["debug", "release"]
+        default: "debug"
+  push:
+    tags: ["android-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Assemble APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve build parameters
+        id: params
+        run: |
+          BASE_URL="${{ github.event.inputs.base_url }}"
+          BUILD_TYPE="${{ github.event.inputs.build_type }}"
+          if [ -z "$BUILD_TYPE" ]; then BUILD_TYPE="debug"; fi
+          if [ -z "$BASE_URL" ]; then BASE_URL="http://10.0.2.2:3000"; fi
+          echo "base_url=$BASE_URL" >> "$GITHUB_OUTPUT"
+          echo "build_type=$BUILD_TYPE" >> "$GITHUB_OUTPUT"
+          echo "Building $BUILD_TYPE for $BASE_URL"
+
+      - name: Assemble
+        working-directory: android
+        run: |
+          ./gradlew ":app:assemble$(echo '${{ steps.params.outputs.build_type }}' | sed 's/^./\U&/')" \
+            --no-daemon --stacktrace --console=plain \
+            -PassistlinkBaseUrl="${{ steps.params.outputs.base_url }}"
+
+      - name: Collect artifacts
+        id: collect
+        run: |
+          set -euo pipefail
+          TYPE="${{ steps.params.outputs.build_type }}"
+          OUT="android/app/build/outputs/apk/$TYPE"
+          APK=$(find "$OUT" -name '*.apk' | head -1)
+          echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
+          NAME=$(basename "$APK")
+          mkdir -p dist
+          cp "$APK" "dist/assistlink-companion-$TYPE.apk"
+          cd dist
+          # Record integrity + provenance next to the binary.
+          sha256sum "assistlink-companion-$TYPE.apk" > SHA256SUMS.txt
+          cat > BUILD-INFO.txt <<EOF
+          AssistLink companion APK
+          ------------------------
+          Built from : ${{ github.sha }}
+          Ref        : ${{ github.ref_name }}
+          Build type : $TYPE
+          Server URL : ${{ steps.params.outputs.base_url }}
+          Built at   : $(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+          Signature  : debug builds use the CI ephemeral debug keystore.
+                       You must re-sign for distribution; see docs/ANDROID.md.
+          SHA-256    : $(cut -d' ' -f1 SHA256SUMS.txt)
+          EOF
+          ls -la
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: assistlink-companion-apk
+          path: dist/
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
