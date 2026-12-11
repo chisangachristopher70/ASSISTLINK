@@ -16,10 +16,20 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        // Base URL of the AssistLink deployment. Override per build flavour.
-        buildConfigField("String", "ASSISTLINK_BASE_URL", "\"https://assistlink.app\"")
-        // WebSocket signalling endpoint (Supabase Realtime or self-hosted relay).
-        buildConfigField("String", "SIGNALLING_URL", "\"wss://assistlink.app/realtime/v1/websocket\"")
+        // Base URL of the AssistLink deployment. Supply your own at build time:
+        //   ./gradlew :app:assembleDebug -PassistlinkBaseUrl=https://your-host
+        // The placeholder default is intentionally a host you must change, so a
+        // build can never silently point at someone else's server.
+        val baseUrl = (project.findProperty("assistlinkBaseUrl") as String?)
+            ?: "https://assistlink.invalid"
+        buildConfigField("String", "ASSISTLINK_BASE_URL", "\"$baseUrl\"")
+
+        // WebSocket signalling endpoint, derived from the base URL unless
+        // overridden separately (Supabase Realtime or a self-hosted relay).
+        val signallingUrl = (project.findProperty("assistlinkSignallingUrl") as String?)
+            ?: baseUrl.replaceFirst("https://", "wss://")
+                .replaceFirst("http://", "ws://") + "/realtime/v1/websocket"
+        buildConfigField("String", "SIGNALLING_URL", "\"$signallingUrl\"")
     }
 
     buildTypes {
@@ -33,7 +43,13 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            buildConfigField("String", "ASSISTLINK_BASE_URL", "\"http://10.0.2.2:3000\"")
+            // The debug APK defaults to the emulator loopback, which is the only
+            // host that works without knowing the developer's LAN address.
+            // Override with -PassistlinkBaseUrl=http://192.168.x.x:3000 to test
+            // on a physical phone against a local `npm run dev`.
+            if (!project.hasProperty("assistlinkBaseUrl")) {
+                buildConfigField("String", "ASSISTLINK_BASE_URL", "\"http://10.0.2.2:3000\"")
+            }
         }
     }
 
