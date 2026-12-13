@@ -26,6 +26,7 @@ feature is labelled as implemented, partially implemented, or requiring the nati
 ├── supabase/migrations/     PostgreSQL schema, RLS, RPCs, storage + realtime policies
 ├── android/                 Kotlin companion app (MediaProjection, AccessibilityService)
 ├── tests/                   Node test-runner suite for the security rules
+├── pentest/                 PTK — zero-dependency pentest toolkit for Termux (Milestone 5)
 ├── .github/workflows/       CI: web checks + Android build/test; APK builder workflow
 └── docs/                    Architecture, deployment, Android guide, security model
 ```
@@ -64,7 +65,7 @@ To run against Supabase, copy `.env.example` to `.env.local` and follow
 | AccessibilityService gesture dispatch | **Implemented** (on-device gating) — requires owner to enable the service | Android |
 | Gesture mapping UI on the agent side | **Partial** — protocol + endpoint; tap overlay is Milestone 4 work | Web |
 | Production TURN infrastructure | **Configurable** — code path ships; you supply credentials | Infra |
-| Third-party penetration test | **Not started** (Milestone 5) | — |
+| Third-party penetration test | **Not started** (Milestone 5) — assessment toolkit ready in [`pentest/`](pentest/README.md) | — |
 
 ## Milestones
 
@@ -82,6 +83,7 @@ See `/how-it-works` in the running app for the same table with per-item detail.
 - [`docs/SECURITY.md`](docs/SECURITY.md) — threat model, controls, non-goals, disclosure
 - [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Supabase + Vercel + TURN setup, RLS verification
 - [`docs/ANDROID.md`](docs/ANDROID.md) — companion build, permission flow, device matrix
+- [`pentest/README.md`](pentest/README.md) — PTK: Termux pentest toolkit (recon, web checks, reporting)
 
 ## What AssistLink will not do
 

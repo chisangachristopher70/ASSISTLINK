@@ -48,3 +48,9 @@ next-env.d.ts
 # android build output (the wrapper jar is generated, not committed)
 android/**/build/
 android/.gradle/
+
+# pentest toolkit (PTK) — generated scans & per-engagement scope files
+pentest/reports/
+pentest/engagement.json
+__pycache__/
+*.pyc
